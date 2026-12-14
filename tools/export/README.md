@@ -2,10 +2,11 @@
 
 Version 0.1, 14 December 2026. Joshua Marpet and Cairn Viktor, The Value Chain Risk Institute. Software under Apache-2.0.
 
-Two command-line exporters read a Cyber Manual file (`*.cybermanual.json`, format `vcri.cybermanual/v1`) and write it in a format other tools already read. They need Python 3.8 or later and nothing else.
+Three command-line exporters read a Cyber Manual file (`*.cybermanual.json`, format `vcri.cybermanual/v1`) and write it in a format other tools already read. They need Python 3.8 or later and nothing else.
 
 | Exporter | Writes | For |
 |---|---|---|
+| `cybermanual_to_cyclonedx.py` | A CycloneDX 1.7 BOM (JSON) | SBOM tooling: the manual can travel next to, or merged into, the product's SBOM |
 | `cybermanual_to_oscal.py` | OSCAL 1.2.3 JSON: catalog, profile, component definition, system security plan | Auditors, GRC tools and buyers who work in OSCAL |
 | `cybermanual_to_iirds.py` | An iiRDS 1.3 package (`.iirds`) | Content delivery portals and documentation systems that read iiRDS, common among European machinery makers |
 
@@ -26,6 +27,27 @@ What goes where:
 The catalog carries point numbers and a link to EUR-Lex, never the Regulation's text, so nobody reads a paraphrase as the law. If you keep your own CRA catalog or profile, pass `--catalog-href` and only the component definition and SSP are written. Your control ids must then follow the same pattern.
 
 Tested on 14 December 2026: all four example manuals produce files that validate against NIST's `oscal_complete_schema.json` for OSCAL 1.2.3. Every uuid is unique, every component and role reference resolves, and re-running gives byte-identical files (uuids are derived from the product name and version). Not yet run: NIST's OSCAL CLI, which needs Java, and a round trip through a GRC tool.
+
+## CycloneDX
+
+```
+python3 cybermanual_to_cyclonedx.py examples/keepassxc.cybermanual.json out/keepassxc.cdx.json --product-type application
+```
+
+The mapping follows `CMM-contributions/2026-11-23-cybermanual-to-cyclonedx-mapping-DRAFT.md` in the VCRI working files:
+
+- The product is `metadata.component`. Its vulnerability contact, advisories, update location and EU declaration of conformity are external references.
+- Product components are nested components. Context components are components with `isExternal: true`. Protocols are services the product provides.
+- Security properties are CDXA claims.
+- Conditions of use are requirements in a manufacturer-owned standard, "Conditions of use: <product>". The circumstances that violate each one are carried as properties on it.
+- Annex I is a standard of labels only.
+- One attestation maps each Annex I point to the claims that cite it, with a rationale naming the conditions of use it depends on.
+- The whole manual is embedded as a base64 attachment, so nothing is lost and a reader can recover the original exactly.
+- Interfaces, persons, zones and functions have no home in 1.7 and ride as `vcri:manual:` properties. CycloneDX 2.0's blueprints will give them one.
+- No conformance score is written, because the manual states none. The attestation is not the EU declaration of conformity.
+- Every bom-ref starts with `cm-`, so the BOM can be merged into an SBOM without collisions.
+
+Tested on 14 December 2026: all four example manuals validate against `bom-1.7.schema.json` from CycloneDX tag 1.7.2 (sha256 73308ede...76ce), with format checking on. Every bom-ref is unique, every reference resolves, the embedded manual decodes back to the original file exactly, and re-running gives byte-identical output. A copy with five planted faults failed on all five. Not yet run: the official CycloneDX CLI.
 
 ## iiRDS
 
