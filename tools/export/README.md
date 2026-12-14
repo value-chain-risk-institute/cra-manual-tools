@@ -2,11 +2,12 @@
 
 Version 0.1, 14 December 2026. Joshua Marpet and Cairn Viktor, The Value Chain Risk Institute. Software under Apache-2.0.
 
-Three command-line exporters read a Cyber Manual file (`*.cybermanual.json`, format `vcri.cybermanual/v1`) and write it in a format other tools already read. They need Python 3.8 or later and nothing else.
+Four command-line exporters read a Cyber Manual file (`*.cybermanual.json`, format `vcri.cybermanual/v1`) and write it in a format other tools already read. They need Python 3.8 or later and nothing else.
 
 | Exporter | Writes | For |
 |---|---|---|
 | `cybermanual_to_cyclonedx.py` | A CycloneDX 1.7 BOM (JSON) | SBOM tooling: the manual can travel next to, or merged into, the product's SBOM |
+| `cybermanual_to_cyclonedx2.py` | CycloneDX 2.0 (unreleased, 2.0-dev) with a blueprint | The same, for 2.0, where the manual's model has a native home |
 | `cybermanual_to_oscal.py` | OSCAL 1.2.3 JSON: catalog, profile, component definition, system security plan | Auditors, GRC tools and buyers who work in OSCAL |
 | `cybermanual_to_iirds.py` | An iiRDS 1.3 package (`.iirds`) | Content delivery portals and documentation systems that read iiRDS, common among European machinery makers |
 
@@ -48,6 +49,38 @@ The mapping follows `CMM-contributions/2026-11-23-cybermanual-to-cyclonedx-mappi
 - Every bom-ref starts with `cm-`, so the BOM can be merged into an SBOM without collisions.
 
 Tested on 14 December 2026: all four example manuals validate against `bom-1.7.schema.json` from CycloneDX tag 1.7.2 (sha256 73308ede...76ce), with format checking on. Every bom-ref is unique, every reference resolves, the embedded manual decodes back to the original file exactly, and re-running gives byte-identical output. A copy with five planted faults failed on all five. Not yet run: the official CycloneDX CLI.
+
+## CycloneDX 2.0 (unreleased)
+
+```
+python3 cybermanual_to_cyclonedx2.py examples/keepassxc.cybermanual.json out/keepassxc.cdx.json --product-type application
+```
+
+CycloneDX 2.0 is not released. This exporter targets the `2.0-dev` branch of CycloneDX/specification at commit f267ebd (14 December 2026) and records that in the output's metadata. Field names can still change, so re-validate before sharing anything.
+
+In 2.0 almost every part of the manual has a native home, so far less rides as properties than in 1.7:
+
+- The inventory holds the product as its subject, with its product components, its context components (`isExternal`) and the protocols it offers (type `service`).
+- One blueprint, the secure-use model, holds:
+  - the product boundary and the context zones;
+  - the assets, with the context components out of scope;
+  - the product's interfaces, with the protocols on each;
+  - the persons, as actors with personas;
+  - the conditions of use, as assumptions owned by the product user and related to the assets they affect;
+  - the functions, as use cases whose preconditions are the conditions of use.
+- Security properties are controls with status `implemented`, which satisfy the Annex I points they cite.
+- Foreseeable misuse cases are abuse cases.
+- Claims, one per control, and an attestation per Annex I point carry the self-assessment.
+- The native manual is embedded, as in 1.7.
+
+Tested on 14 December 2026:
+
+- All four example manuals validate against `cyclonedx-2.0-bundled.schema.json` at that commit (JSON Schema 2020-12, format checking on).
+- Every refId is unique and all of the 143 to 175 links per file resolve.
+- The embedded manual decodes back to the original exactly, and re-running gives byte-identical output.
+- A copy with five planted faults failed on all five.
+
+Observations on 2.0-dev from building this are in `CMM-contributions/2026-12-14-exporters/2026-12-14-cyclonedx-2.0-notes-for-the-WG-Marpet-Viktor.md` in the VCRI working files.
 
 ## iiRDS
 
